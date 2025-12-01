@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PU Library Access Control System</title>
+    <!-- Load Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Custom styles based on Poornima University branding and enhanced UI/UX */
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #eef2ff; /* Light indigo background */
+            transition: background-color 0.3s ease;
+        }
+        .pu-primary {
+            color: #4338ca; /* Indigo 700 - Primary PU color */
+        }
+        .pu-bg-primary {
+            background-color: #4338ca;
+        }
+        .pu-border-accent {
+            border-left: 4px solid #f59e0b; /* Amber accent */
+        }
+        .stat-box {
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+        .stat-box:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        }
+        #attendance-table th, #attendance-table td {
+            padding: 12px 16px;
+        }
+        .status-in {
+            background-color: #d1fae5;
+            color: #065f46;
+        }
+        .status-out {
+            background-color: #f3f4f6;
+            color: #4b5563;
+        }
+        /* Hide default number input arrows */
+        input[type=number]::-webkit-inner-spin-button, 
+        input[type=number]::-webkit-outer-spin-button { 
+            -webkit-appearance: none; 
+            margin: 0; 
+        }
+        /* Ensure responsive font sizes for stats */
+        @media (max-width: 640px) {
+            .stat-box .text-6xl {
+                font-size: 3rem; /* Smaller size on mobile */
+            }
+        }
+    </style>
+</head>
+<body class="p-4 sm:p-8">
+
+    <div class="max-w-6xl mx-auto bg-white rounded-xl shadow-2xl p-4 sm:p-6 md:p-10">
+
+        <!-- Header and Logo -->
+        <header class="flex flex-col sm:flex-row items-center justify-center sm:justify-between border-b border-indigo-200 pb-6 mb-8">
+            <div class="flex items-center space-x-2 sm:space-x-4">
+                <img src="https://poornima.edu.in/assets/images/PULogo.png" alt="Poornima University Logo" class="h-14 sm:h-16 w-auto">
+                <h1 class="text-2xl sm:text-3xl lg:text-4xl font-extrabold pu-primary text-center sm:text-left">
+                    Library Access & Attendance Control
+                </h1>
+            </div>
+            <p class="text-xs sm:text-sm text-gray-500 mt-2 sm:mt-0 italic"></p>
+        </header>
+
+        <!-- Live Stats Dashboard -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6 mb-10">
+            <!-- Students Currently Present -->
+            <div class="stat-box bg-indigo-50 p-6 rounded-xl shadow-md text-center pu-border-accent">
+                <p class="text-6xl font-extrabold pu-primary" id="current-occupancy">0</p>
+                <p class="text-base sm:text-lg text-gray-600 mt-2">Students Currently Present</p>
+            </div>
+            <!-- Peak Entry Time -->
+            <div class="stat-box bg-indigo-50 p-6 rounded-xl shadow-md text-center pu-border-accent">
+                <p class="text-xl sm:text-2xl font-bold text-gray-700 h-10 flex items-center justify-center" id="rush-hour">Calculating Peak Use...</p>
+                <p class="text-base sm:text-lg text-gray-600 mt-2">Today's Peak Entry Time</p>
+            </div>
+            <!-- Total Transactions Today -->
+            <div class="stat-box bg-indigo-50 p-6 rounded-xl shadow-md text-center pu-border-accent">
+                <p class="text-xl sm:text-2xl font-bold text-gray-700 h-10 flex items-center justify-center" id="total-records">0</p>
+                <p class="text-base sm:text-lg text-gray-600 mt-2">Total Entries Today</p>
+            </div>
+        </div>
+
+        <!-- Entry/Exit Form -->
+        <div class="max-w-xl mx-auto bg-gray-50 p-6 sm:p-8 rounded-xl shadow-2xl border-t-4 border-indigo-500 mb-10">
+            <h2 class="text-xl sm:text-2xl font-semibold text-gray-800 mb-6 text-center">Patron Check-In / Check-Out</h2>
+            <div class="flex flex-col sm:flex-row gap-4">
+                <input 
+                    type="number" 
+                    id="reg-no-input" 
+                    class="flex-grow p-3 sm:p-4 border-2 border-indigo-300 rounded-lg focus:ring-indigo-500 focus:border-indigo-500 text-lg shadow-sm transition duration-150"
+                    placeholder="Enter 5-Digit Registration Number" 
+                    required
+                >
+                <button 
+                    id="check-btn" 
+                    class="w-full sm:w-auto py-3 sm:py-4 px-6 sm:px-8 rounded-lg text-white font-bold text-base sm:text-lg transition duration-300 pu-bg-primary hover:bg-indigo-700 shadow-md hover:shadow-lg disabled:bg-gray-400 disabled:cursor-not-allowed"
+                >
+                    Process Access
+                </button>
+            </div>
+            <p id="message" class="message mt-4 text-center p-3 rounded-lg"></p>
+        </div>
+
+        <!-- Attendance Log -->
+        <h2 class="text-xl sm:text-2xl font-bold text-gray-700 mb-4 border-b border-gray-300 pb-2">Recent Library Activity Log</h2>
+        <div class="overflow-x-auto bg-white rounded-lg shadow-lg">
+            <table id="attendance-table" class="min-w-full divide-y divide-gray-200">
+                <thead class="bg-indigo-100">
+                    <tr>
+                        <th class="px-3 sm:px-6 py-3 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Reg. No.</th>
+                        <th class="px-3 sm:px-6 py-3 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Student Name</th>
+                        <th class="px-3 sm:px-6 py-3 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Entry Time</th>
+                        <th class="px-3 sm:px-6 py-3 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Exit Time</th>
+                        <th class="px-3 sm:px-6 py-3 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Duration</th>
+                        <th class="px-3 sm:px-6 py-3 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Status</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-200" id="log-body">
+                    <tr>
+                        <td colspan="6" class="text-center py-4 text-gray-500">Initializing database connection...</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+        
+        <!-- Footer Credits -->
+        <footer class="mt-10 pt-4 border-t border-indigo-200 text-center text-xs sm:text-sm text-gray-500">
+            <p>Developed with ❤️ by: Kanishka, Arjeet, Aman, & Himakshi</p>
+        </footer>
+
+    </div>
+
+    <!-- JavaScript Logic with Firebase and Google Sheets Integration -->
+    <script type="module">
+        /* ===============================
+           Firebase v10 Modular Imports
+        ================================ */
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+        import { 
+            getAuth, 
+            signInAnonymously, 
+            onAuthStateChanged 
+        } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+        import { 
+            getFirestore, 
+            collection, 
+            query, 
+            where, 
+            getDocs, 
+            addDoc, 
+            updateDoc, 
+            onSnapshot, 
+            orderBy, 
+            limit, 
+            doc 
+        } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+        // =================================================================
+        // CONFIGURATION: USER PROVIDED VALUES
+        // =================================================================
+        const GOOGLE_SHEET_CSV_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vTOqv9c6Rpl47tFCdLkiKTBulugZXeP8qlDyh5cAwhXK5z9jCOpjyXL-eh2QthbyWcD2s-6u_Q9qDtX/pub?gid=0&single=true&output=csv';
+
+        // --- Firebase Config (Your project) ---
+        const firebaseConfig = {
+  apiKey: "AIzaSyBCqUw1BJg4idoI4XJ_rULU25Fe4MNLQ7s",
+  authDomain: "official-library-pu.firebaseapp.com",
+  projectId: "official-library-pu",
+  storageBucket: "official-library-pu.firebasestorage.app",
+  messagingSenderId: "506341089496",
+  appId: "1:506341089496:web:64ab27da404477c084f7ad",
+  measurementId: "G-W43Q6SKB01"
+};
+
+        // Custom logical app id (only for Firestore path grouping, NOT Firebase appId)
+        const APP_ID = 'pu-library';
+
+        let app, db, auth, userId = null;
+        let isAuthReady = false;
+        let studentRegister = {}; // Stores {regNo: name} fetched from Google Sheet (Read-only source)
+        
+        // Firestore collection path for shared attendance data
+        // Note: no leading slash, odd number of segments -> valid collection path
+        const ATTENDANCE_COLLECTION_PATH = `artifacts/${APP_ID}/public/data/attendance`;
+        
+        // --- Utility Functions ---
+
+        function setMessage(text, type = 'default') {
+            const messageEl = document.getElementById('message');
+            messageEl.textContent = text;
+            messageEl.className = 'message mt-4 text-center p-3 rounded-lg font-medium transition duration-300';
+            if (type === 'success') {
+                messageEl.classList.add('bg-green-100', 'text-green-800', 'shadow-md');
+                messageEl.classList.remove('bg-red-100', 'text-red-800', 'bg-gray-100');
+            } else if (type === 'error') {
+                messageEl.classList.add('bg-red-100', 'text-red-800', 'shadow-md');
+                messageEl.classList.remove('bg-green-100', 'text-green-800', 'bg-gray-100');
+            } else {
+                messageEl.classList.add('bg-gray-100', 'text-gray-700');
+                messageEl.classList.remove('bg-green-100', 'text-green-800', 'bg-red-100');
+            }
+        }
+
+        function findStudent(regNo) {
+            return studentRegister[regNo]; 
+        }
+
+        function asDate(value) {
+            if (!value) return null;
+            if (value.toDate) return value.toDate();        // Firestore Timestamp
+            if (value instanceof Date) return value;        // JS Date
+            return new Date(value);                         // Fallback
+        }
+
+        function formatTime(timestamp) {
+            if (!timestamp) return '---';
+            const date = asDate(timestamp);
+            if (!date || isNaN(date.getTime())) return '---';
+            return date.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        }
+
+        function calculateDuration(entryTimestamp, exitTimestamp) {
+            if (!entryTimestamp) return '---';
+
+            const entryTime = asDate(entryTimestamp);
+            const exitTime = exitTimestamp ? asDate(exitTimestamp) : null;
+
+            if (!exitTime) return 'Still Inside';
+
+            const diff = exitTime.getTime() - entryTime.getTime();
+            const totalMinutes = Math.floor(diff / (1000 * 60));
+            if (totalMinutes < 0) return 'Error';
+
+            const hours = Math.floor(totalMinutes / 60);
+            const minutes = totalMinutes % 60;
+            
+            if (hours === 0) return `${minutes} mins`;
+            return `${hours} hr ${minutes} min`;
+        }
+        
+        // --- Google Sheet CSV Fetch Function (Student Register) ---
+
+        async function fetchStudentData() {
+            try {
+                const response = await fetch(GOOGLE_SHEET_CSV_URL);
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                const csvText = await response.text();
+                
+                const lines = csvText.trim().split('\n');
+                if (lines.length <= 1) {
+                    setMessage('Warning: Student register is empty. Please add data to your Google Sheet.', 'error');
+                    return;
+                }
+
+                // Assuming first row is header: RegNo, Name
+                lines.slice(1).forEach(line => {
+                    const parts = line.split(',');
+                    const regNo = parts[0] ? parts[0].trim() : '';
+                    const name = parts[1] ? parts[1].trim() : 'Unknown Student';
+                    if (regNo.length === 5) {
+                        studentRegister[regNo] = name.replace(/"/g, ''); 
+                    }
+                });
+                
+                setMessage(`Student register loaded. Total: ${Object.keys(studentRegister).length} students.`, 'default');
+
+            } catch (error) {
+                console.error('Fatal CSV Fetch Error:', error);
+                setMessage('Fatal Error: Failed to fetch student data from Google Sheets.', 'error');
+            }
+        }
+
+        // --- UI Rendering and Live Stats Logic (Firebase Data) ---
+
+        function updateLiveStats(attendanceLog) {
+            const today = new Date().toDateString();
+            const todayLog = attendanceLog.filter(record => {
+                const entryDate = asDate(record.entryTime);
+                return entryDate && entryDate.toDateString() === today;
+            });
+
+            // 1. Live Occupancy (exitTime null or missing => still inside)
+            const currentlyIn = attendanceLog.filter(record => !record.exitTime);
+            document.getElementById('current-occupancy').textContent = currentlyIn.length;
+
+            // 2. Rush Hour Calculation
+            const entryCounts = {};
+            todayLog.forEach(record => {
+                const entryDate = asDate(record.entryTime);
+                const entryHour = entryDate.getHours();
+                entryCounts[entryHour] = (entryCounts[entryHour] || 0) + 1;
+            });
+
+            let rushHourPeriod = 'Calculating Peak Use...';
+            if (Object.keys(entryCounts).length > 0) {
+                const rushHourKey = Object.keys(entryCounts).reduce((a, b) => 
+                    entryCounts[a] > entryCounts[b] ? a : b
+                );
+                const nextHour = (parseInt(rushHourKey) + 1) % 24;
+                const paddedHour = (hour) => String(hour).padStart(2, '0');
+
+                rushHourPeriod = `${paddedHour(rushHourKey)}:00 - ${paddedHour(nextHour)}:00`;
+            }
+            document.getElementById('rush-hour').textContent = rushHourPeriod;
+            document.getElementById('total-records').textContent = todayLog.length;
+        }
+
+        function renderAttendanceLog(attendanceLog) {
+            const tbody = document.getElementById('log-body');
+            tbody.innerHTML = ''; 
+
+            // Sort by entry time descending using robust date conversion
+            const sortedLog = attendanceLog.sort((a, b) => {
+                const da = asDate(a.entryTime);
+                const db = asDate(b.entryTime);
+                const ta = da ? da.getTime() : 0;
+                const tb = db ? db.getTime() : 0;
+                return tb - ta;
+            });
+
+            const latestRecords = sortedLog.slice(0, 10);
+
+            if (latestRecords.length === 0) {
+                const row = tbody.insertRow();
+                row.innerHTML = `<td colspan="6" class="text-center py-4 text-gray-500">No recent activity recorded.</td>`;
+                return;
+            }
+
+            latestRecords.forEach(record => {
+                const row = tbody.insertRow();
+                const isInside = !record.exitTime;
+                
+                row.className = isInside ? 'status-in' : 'status-out';
+
+                row.insertCell().textContent = record.regNo;
+                row.insertCell().textContent = record.name;
+                row.insertCell().textContent = formatTime(record.entryTime);
+                row.insertCell().textContent = formatTime(record.exitTime);
+                row.insertCell().textContent = calculateDuration(record.entryTime, record.exitTime);
+                
+                const statusCell = row.insertCell();
+                statusCell.innerHTML = `<span class="inline-flex items-center px-3 py-0.5 rounded-full text-xs font-medium ${isInside ? 'bg-green-200 text-green-800' : 'bg-red-200 text-red-800'}">
+                    ${isInside ? 'ACCESS GRANTED' : 'ACCESS EXIT'}
+                </span>`;
+            });
+        }
+        
+        // Function to clear the message and reset the input field
+        function clearMessageAndInput() {
+            const regNoInput = document.getElementById('reg-no-input');
+            const messageEl = document.getElementById('message');
+            
+            messageEl.textContent = '';
+            messageEl.className = 'message mt-4 text-center p-3 rounded-lg';
+            
+            regNoInput.value = '';
+            regNoInput.placeholder = 'Enter 5-Digit Registration Number';
+            regNoInput.focus();
+        }
+
+
+        // --- Main Entry/Exit Logic (Firestore Write) ---
+
+        async function handleCheck() {
+            if (!isAuthReady) {
+                setMessage('System initialization pending. Please wait a moment.', 'error');
+                return;
+            }
+            
+            const regNoInput = document.getElementById('reg-no-input');
+            const checkBtn = document.getElementById('check-btn');
+            const originalBtnText = checkBtn.textContent;
+
+            // Clear any existing timeout before starting a new transaction
+            clearTimeout(window.messageTimeout);
+
+            checkBtn.disabled = true;
+            checkBtn.textContent = 'Processing...';
+
+            const regNo = regNoInput.value.trim();
+
+            if (regNo.length !== 5) {
+                setMessage('Input Invalid: Registration Number must be exactly 5 digits.', 'error');
+                checkBtn.disabled = false;
+                checkBtn.textContent = originalBtnText;
+                window.messageTimeout = setTimeout(clearMessageAndInput, 5000);
+                return;
+            }
+
+            const studentName = findStudent(regNo); 
+
+            if (!studentName) {
+                setMessage(`Authentication Failed: Registration Number ${regNo} not found in the official register.`, 'error');
+                checkBtn.disabled = false;
+                checkBtn.textContent = originalBtnText;
+                window.messageTimeout = setTimeout(clearMessageAndInput, 5000);
+                return;
+            }
+
+            const attendanceRef = collection(db, ATTENDANCE_COLLECTION_PATH);
+
+            try {
+                // Check for existing open session
+                const qOpenSession = query(
+                    attendanceRef,
+                    where('regNo', '==', regNo),
+                    where('exitTime', '==', null),
+                    limit(1)
+                );
+                const openSessionSnap = await getDocs(qOpenSession);
+
+                if (openSessionSnap.empty) {
+                    // --- ENTRY (Check-In) ---
+                    await addDoc(attendanceRef, {
+                        regNo: regNo,
+                        name: studentName,
+                        entryTime: new Date(),
+                        exitTime: null,
+                        userId: userId
+                    });
+                    setMessage(`Access Granted: Welcome, ${studentName}. Please proceed to the reading area.`, 'success');
+
+                } else {
+                    // --- EXIT (Check-Out) ---
+                    const sessionDoc = openSessionSnap.docs[0];
+                    const entryTime = sessionDoc.data().entryTime;
+                    const now = new Date();
+                    const duration = calculateDuration(entryTime, now);
+
+                    await updateDoc(doc(db, ATTENDANCE_COLLECTION_PATH, sessionDoc.id), {
+                        exitTime: now,
+                    });
+                    
+                    setMessage(`Access Recorded: Thank you, ${studentName}. Total study duration: ${duration}.`, 'success');
+                }
+
+                // --- 5 Second Message Clear ---
+                window.messageTimeout = setTimeout(clearMessageAndInput, 5000);
+
+            } catch (e) {
+                console.error("Firebase write error:", e);
+                setMessage("Database Transaction Failed: Could not record access.", 'error');
+                window.messageTimeout = setTimeout(clearMessageAndInput, 5000);
+            } finally {
+                checkBtn.disabled = false;
+                checkBtn.textContent = originalBtnText;
+            }
+        }
+
+        // --- Master Initialization and Authentication ---
+
+        async function initializeFirebase() {
+            try {
+                app = initializeApp(firebaseConfig);
+                db = getFirestore(app);
+                auth = getAuth(app);
+
+                // Simple, robust auth: Anonymous sign-in (enable in Firebase console)
+                await signInAnonymously(auth);
+
+                onAuthStateChanged(auth, (user) => {
+                    if (user) {
+                        userId = user.uid;
+                        isAuthReady = true;
+                        setupRealtimeListeners();
+                    } else {
+                        isAuthReady = false;
+                        setMessage("Authentication Error: Unable to sign in.", 'error');
+                    }
+                });
+            } catch (e) {
+                console.error("Firebase Initialization Failed:", e);
+                setMessage("System Error: Failed to initialize Firebase connection.", 'error');
+            }
+        }
+        
+        function setupRealtimeListeners() {
+            if (!db) return;
+            const attendanceRef = collection(db, ATTENDANCE_COLLECTION_PATH);
+            
+            const qLog = query(attendanceRef, orderBy('entryTime', 'desc'));
+
+            onSnapshot(qLog, (snapshot) => {
+                const attendanceLog = snapshot.docs.map(doc => ({
+                    id: doc.id,
+                    ...doc.data()
+                }));
+                updateLiveStats(attendanceLog);
+                renderAttendanceLog(attendanceLog);
+            }, (error) => {
+                console.error("Firestore Real-time Error:", error);
+                setMessage("Live data failed to sync. Check console.", 'error');
+            });
+
+            document.getElementById('check-btn').addEventListener('click', handleCheck);
+            document.getElementById('reg-no-input').addEventListener('keypress', (e) => {
+                if (e.key === 'Enter') {
+                    handleCheck();
+                }
+            });
+
+            clearMessageAndInput();
+        }
+
+        window.onload = async () => {
+            // 1. Load static student data from Google Sheet CSV
+            await fetchStudentData(); 
+            // 2. Initialize Firebase and start live listeners
+            await initializeFirebase(); 
+        };
+    </script>
+</body>
+</html>
